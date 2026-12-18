@@ -92,6 +92,16 @@ export default {
       }
     }
 
+    // Windows kurulum betigi: irm https://serviq.com.tr/kur.ps1 | iex
+    if (url.pathname === '/kur' || url.pathname === '/kur.ps1') {
+      const res = await env.ASSETS.fetch(new Request(new URL('/kur.ps1', url), request))
+      if (res.ok) {
+        const out = new Response(res.body, res)
+        out.headers.set('Content-Type', 'text/plain; charset=utf-8')
+        for (const [k, v] of Object.entries(NO_CACHE)) out.headers.set(k, v)
+        return out
+      }
+    }
     const rewrite = pageRewrites[url.pathname]
     if (rewrite) return servePage(request, env, url, rewrite)
 

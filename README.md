@@ -36,7 +36,7 @@ npm run dev
 
 ```bash
 npm run build
-npx --yes netlify-cli deploy --prod --dir=dist
+npm run deploy   # vite build + wrangler deploy (Cloudflare Workers)
 ```
 
 ⚠️ **ASLA** Netlify'a tek dosya (index.html vb.) elle yükleme — tüm site çöker.
@@ -61,7 +61,17 @@ yerel `npm run dev` ortamında AI özellikleri çalışmaz — bu normaldir.
 
 Yeni müşteri kurulumu: `node yeni-musteri.cjs "İşletme Adı" isletme-id 20`
 
-Windows'ta `YENI-RESTORAN-KUR.bat` dosyasını çift tıklayın. Kurulum GitHub'dan güncel dosyaları alır; Firebase ayarını otomatik hazırlar ve PIN sormaz. Restoran adı, kısa işletme ID'si, masa sayısı ve renk girilir. Var olan işletme ID'si ikinci kez oluşturulmaz ve verileri ezilmez. Eski müşteri/sipariş verileri başka işletme ID'sinde tutuluyorsa otomatik taşınmaz; eski ID'den ayrıca aktarılmalıdır. İletişim formu WhatsApp'ta hazır mesaj açar; mesajı göndermek için WhatsApp'ta Gönder'e basılmalıdır. Gereksinimler: Git for Windows, Node.js LTS ve npm.
+### Windows'ta tek komutla yeni restoran
+
+PowerShell'i açın, şu satırı yapıştırıp Enter'a basın:
+
+```powershell
+irm https://serviq.com.tr/kur.ps1 | iex
+```
+
+Ya da `YENI-RESTORAN-KUR.bat` dosyasına çift tıklayın (aynı betiği çalıştırır). Git gerekmez; Node.js yoksa otomatik kurulur. Restoran adı, masa sayısı ve renk sorulur, işletme kodu addan otomatik üretilir. Şifre boş bırakılırsa 6 haneli güvenli bir şifre üretilir. Bitince Masaüstüne giriş bilgileri dosyası, **Kasa** ve **Yönetim** kısayolları eklenir. Kasa ve garson ekranları şifreyi o cihazda 30 gün hatırlar; **Çıkış Yap** ile silinir.
+
+Var olan işletme kodu ikinci kez oluşturulmaz ve verileri ezilmez. Eski müşteri/sipariş verileri başka bir işletme kodunda tutuluyorsa otomatik taşınmaz; ayrıca aktarılmalıdır. İletişim formu WhatsApp'ta hazır mesaj açar; mesajı göndermek için WhatsApp'ta Gönder'e basılmalıdır.
 
 ---
 

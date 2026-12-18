@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react'
 import { Lock, Eye, EyeOff, UtensilsCrossed, ShieldCheck } from 'lucide-react'
 import { useBusinessId, useValue, useStaff, setActiveStaffId, startShift } from '../lib/store'
 import { IS_DEMO } from '../lib/db'
-import { setAdminToken } from '../lib/apiAuth'
+import { setAdminToken, authGet, authSet } from '../lib/apiAuth'
 
-// Oturum boyunca girişi hatırla (sekme kapanınca sıfırlanır)
+// Girişi bu cihazda 30 gün hatırla (Çıkış Yap ile silinir)
 const SESSION_KEY = 'sofra_admin_auth'
 const VERIFY_URL = '/api/verify-admin'
 
@@ -48,7 +48,7 @@ export async function verifyAdminPin(bizId, pin) {
 export function getStaffSession(bizId) {
   if (!bizId) return null
   try {
-    const raw = sessionStorage.getItem(`sofra_staff_auth_${bizId}`)
+    const raw = authGet(`sofra_staff_auth_${bizId}`)
     return raw ? JSON.parse(raw) : null
   } catch {
     return null
@@ -58,16 +58,16 @@ export function getStaffSession(bizId) {
 export function setStaffSession(bizId, session) {
   if (!bizId) return
   try {
-    if (session) sessionStorage.setItem(`sofra_staff_auth_${bizId}`, JSON.stringify(session))
-    else sessionStorage.removeItem(`sofra_staff_auth_${bizId}`)
+    if (session) authSet(`sofra_staff_auth_${bizId}`, JSON.stringify(session))
+    else authSet(`sofra_staff_auth_${bizId}`, null)
   } catch {}
 }
 
 export function clearStaffSession(bizId) {
   if (!bizId) return
   try {
-    sessionStorage.removeItem(`sofra_staff_auth_${bizId}`)
-    sessionStorage.removeItem(SESSION_KEY)
+    authSet(`sofra_staff_auth_${bizId}`, null)
+    authSet(SESSION_KEY, null)
     setAdminToken(bizId, null)
   } catch {}
 }
@@ -99,7 +99,7 @@ export function useAdminAuthState() {
 
   if (onServer) {
     try {
-      if (sessionStorage.getItem(SESSION_KEY) === `${bizId}:ok`) return 'authed'
+      if (authGet(SESSION_KEY) === `${bizId}:ok`) return 'authed'
     } catch {}
     return 'locked'
   }
@@ -108,7 +108,7 @@ export function useAdminAuthState() {
   const password = config?.password
   if (!password) return IS_DEMO ? 'open' : 'locked'
   try {
-    if (sessionStorage.getItem(SESSION_KEY) === `${bizId}:${password}`) return 'authed'
+    if (authGet(SESSION_KEY) === `${bizId}:${password}`) return 'authed'
   } catch {}
   return 'locked'
 }
@@ -139,7 +139,7 @@ export function useRoleAuthState(requiredRole = 'admin') {
 
 export function setAdminAuth(bizId, password) {
   try {
-    sessionStorage.setItem(SESSION_KEY, `${bizId}:${password}`)
+    authSet(SESSION_KEY, `${bizId}:${password}`)
   } catch {}
 }
 

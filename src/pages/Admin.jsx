@@ -9,6 +9,7 @@ import ProfileEditor from '../components/admin/ProfileEditor'
 import OperationsHub from '../components/admin/OperationsHub'
 import AdminLogin, { useRoleAuthState } from './AdminLogin'
 import { playNewOrder, primeAudio, useSoundPref, setSoundPref } from '../lib/sound'
+import { clearAllAuth } from '../lib/apiAuth'
 import { useBusinessId, useProfile, updateProfile } from '../lib/store'
 
 const TABS = [
@@ -75,6 +76,7 @@ export default function Admin() {
   const h = HEADERS[tab]
 
   function logout() {
+    clearAllAuth()
     try { sessionStorage.clear() } catch {}
     setJustAuthed(false)
   }

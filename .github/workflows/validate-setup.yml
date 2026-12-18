@@ -40,67 +40,32 @@ jobs:
           VITE_FIREBASE_DATABASE_URL: https://serviq-ci-default-rtdb.europe-west1.firebasedatabase.app
           VITE_FIREBASE_PROJECT_ID: serviq-ci
 
-      - name: Smoke-test terminal BAT flow with an isolated local Git repository
+      - name: Smoke-test one-command Windows installer (kur.ps1)
         shell: pwsh
         run: |
-          $testHome = Join-Path $env:RUNNER_TEMP 'serviq-installer-home'
-          $repo = Join-Path $testHome 'Serviq/serviq-qr'
-          $bare = Join-Path $env:RUNNER_TEMP 'serviq-installer-origin.git'
-          New-Item -ItemType Directory -Force -Path $repo, (Join-Path $repo 'node_modules'), (Join-Path $repo 'scripts') | Out-Null
-          git init --bare --initial-branch=main $bare
-          git init --initial-branch=main $repo
-          git -C $repo config user.name 'Serviq CI'
-          git -C $repo config user.email 'serviq-ci@example.invalid'
-          Set-Content -Path (Join-Path $repo '.gitignore') -Value @('.env','node_modules/','kurulum-paketleri/')
-          Set-Content -Path (Join-Path $repo '.env.example') -Value @('VITE_FIREBASE_API_KEY=','VITE_FIREBASE_DATABASE_URL=','VITE_FIREBASE_PROJECT_ID=')
-          Set-Content -Path (Join-Path $repo '.env') -Value @('VITE_FIREBASE_API_KEY=test','VITE_FIREBASE_DATABASE_URL=https://test-default-rtdb.firebaseio.com','VITE_FIREBASE_PROJECT_ID=test')
-          Set-Content -Path (Join-Path $repo 'package.json') -Value '{"name":"serviq-smoke","version":"1.0.0","private":true}'
-          Set-Content -Path (Join-Path $repo 'yeni-musteri.cjs') -Value '// smoke test placeholder'
-          Set-Content -Path (Join-Path $repo 'scripts/provision.cjs') -Value '// smoke test placeholder'
-          git -C $repo add .gitignore yeni-musteri.cjs scripts/provision.cjs
-          git -C $repo commit -m 'Create isolated installer smoke-test fixture'
-          git -C $repo remote add origin $bare
-          git -C $repo push -u origin main
-          $env:USERPROFILE = $testHome
-          $bat = Join-Path $env:GITHUB_WORKSPACE 'YENI-RESTORAN-KUR.bat'
-          $batContent = Get-Content $bat -Raw
-          if ($batContent -match 'Firebase API key:|Firebase Realtime Database URL|Firebase Project ID:') {
-            throw 'The Windows launcher must not ask the user to enter Firebase configuration manually.'
+          $ps1 = Join-Path $env:GITHUB_WORKSPACE 'public/kur.ps1'
+          $errs = $null
+          [System.Management.Automation.Language.Parser]::ParseFile($ps1, [ref]$null, [ref]$errs) | Out-Null
+          if ($errs.Count) { $errs | Out-String | Write-Host; throw 'kur.ps1 has syntax errors' }
+          $bat = Get-Content (Join-Path $env:GITHUB_WORKSPACE 'YENI-RESTORAN-KUR.bat') -Raw
+          if ($bat -notmatch 'kur\.ps1') { throw 'YENI-RESTORAN-KUR.bat must launch kur.ps1' }
+          # Isolated home + unreachable database: the installer must download, prepare tools,
+          # read the preset answers and stop safely at business creation without touching production.
+          $home2 = Join-Path $env:RUNNER_TEMP 'serviq-home'
+          New-Item -ItemType Directory -Force -Path (Join-Path $home2 'Desktop') | Out-Null
+          $env:USERPROFILE = $home2
+          $env:SERVIQ_BUSINESS_NAME = 'CI Test Restoran'
+          $env:SERVIQ_TABLE_COUNT = '3'
+          $env:SERVIQ_BRAND_COLOR = '#f97316'
+          $env:SERVIQ_ADMIN_PASSWORD = 'ci-only'
+          $env:SERVIQ_NO_OPEN = '1'
+          $env:SERVIQ_BRANCH = $env:GITHUB_SHA
+          $env:VITE_FIREBASE_DATABASE_URL = 'https://serviq-ci.invalid'
+          $out = & powershell -NoProfile -ExecutionPolicy Bypass -File $ps1 *>&1 | Out-String
+          Write-Host $out
+          foreach ($step in '[1/5]', '[2/5]', '[3/5]', '[4/5]', '[5/5]') {
+            if ($out -notmatch [regex]::Escape($step)) { throw "Installer did not reach step $step" }
           }
-          if ($batContent -notmatch 'bootstrap-firebase\.cjs') { throw 'The Windows launcher must bootstrap the live Firebase configuration automatically.' }
-          foreach ($prompt in @('Restoran adi:', 'Isletme ID', 'Masa sayisi', 'Marka rengi HEX')) {
-            if ($batContent -notmatch [regex]::Escape($prompt)) { throw "Missing interactive prompt: $prompt" }
-          }
-          if (-not (Test-Path (Join-Path $env:GITHUB_WORKSPACE 'scripts/bootstrap-firebase.cjs'))) {
-            throw 'Firebase bootstrap script is missing.'
-          }
-          $psi = [System.Diagnostics.ProcessStartInfo]::new()
-          $psi.FileName = 'cmd.exe'
-          $psi.Arguments = "/d /c `"$bat`""
-          $psi.WorkingDirectory = $env:GITHUB_WORKSPACE
-          $psi.RedirectStandardInput = $true
-          $psi.RedirectStandardOutput = $true
-          $psi.RedirectStandardError = $true
-          $psi.UseShellExecute = $false
-          $psi.CreateNoWindow = $true
-          $psi.EnvironmentVariables['USERPROFILE'] = $testHome
-          $psi.EnvironmentVariables['SERVIQ_BUSINESS_NAME'] = 'Test Restoran'
-          $psi.EnvironmentVariables['SERVIQ_BUSINESS_ID'] = 'test-restoran'
-          $psi.EnvironmentVariables['SERVIQ_TABLE_COUNT'] = '10'
-          $psi.EnvironmentVariables['SERVIQ_BRAND_COLOR'] = '#f97316'
-          $proc = [System.Diagnostics.Process]::Start($psi)
-          $proc.StandardInput.WriteLine('x')
-          $proc.StandardInput.Close()
-          $output = $proc.StandardOutput.ReadToEnd()
-          $errorText = $proc.StandardError.ReadToEnd()
-          $proc.WaitForExit()
-          if ($proc.ExitCode -ne 0) {
-            Write-Host $output
-            if ($errorText) { Write-Host $errorText }
-            throw "BAT smoke test failed with exit code $($proc.ExitCode)"
-          }
-          if ($output -notmatch 'Kurulum tamamlandi') {
-            Write-Host $output
-            throw 'BAT did not reach the expected successful terminal path'
-          }
-          Write-Host 'BAT terminal flow reached successful completion with a local Git fixture.'
+          if (-not (Test-Path (Join-Path $home2 'Serviq/serviq-qr/scripts/provision.cjs'))) { throw 'Installer did not download the app files' }
+          if (-not (Test-Path (Join-Path $home2 'Serviq/node_modules/qrcode'))) { throw 'Installer did not prepare the QR tools' }
+          Write-Host 'kur.ps1 reached business creation and stopped safely against the unreachable test database.'
