@@ -111,7 +111,7 @@
       const phone = form.querySelector('[name="phone"]')?.value.trim() || '-';
       const note = form.querySelector('[name="note"]')?.value.trim() || '-';
       const message = `Merhaba, ben ${name}. ${business} için Serviq demo ve kurulum bilgisi almak istiyorum. Telefon: ${phone}. Not: ${note}`;
-      const target = `https://wa.me/905019406704?text=${encodeURIComponent(message)}`;
+      const target = `https://wa.me/905542074932?text=${encodeURIComponent(message)}`;
       const success = form.querySelector('.form-success');
       if (success) success.classList.add('is-visible');
       window.open(target, '_blank', 'noopener');
