@@ -17,6 +17,11 @@
   $Repo    = 'artfailll/serviq-qr'
   $Branch  = if ($env:SERVIQ_BRANCH) { $env:SERVIQ_BRANCH } else { 'main' }
   $Site    = 'https://serviq.com.tr'
+  # Alan adi gecici olarak calismiyorsa kisayollar yedek adrese yonlendirilir (iki adres de ayni sistemdir).
+  try {
+    $probe = Invoke-WebRequest -UseBasicParsing -TimeoutSec 8 -Uri "$Site/kur.ps1"
+    if ($probe.Content -notmatch 'SERVIQ') { throw 'eski sunucu' }
+  } catch { $Site = 'https://serviq-qr.pastacihani.workers.dev' }
   $Root    = Join-Path $env:USERPROFILE 'Serviq'
   $App     = Join-Path $Root 'serviq-qr'
   $LogFile = Join-Path $Root 'kurulum-gunlugu.txt'
