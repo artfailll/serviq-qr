@@ -17,5 +17,14 @@
     "run_worker_first": ["/*", "!/assets/*", "!/img/*", "!/fonts/*", "!/*.png", "!/*.jpg"]
   },
 
+  // Deneme adresi (*.workers.dev) de açık kalsın.
+  "workers_dev": true,
+
+  // Alan adları (Cloudflare kayıtları otomatik oluşturur).
+  "routes": [
+    { "pattern": "serviq.com.tr", "custom_domain": true },
+    { "pattern": "www.serviq.com.tr", "custom_domain": true }
+  ],
+
   "observability": { "enabled": true }
 }
