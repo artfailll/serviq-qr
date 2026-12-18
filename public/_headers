@@ -1,0 +1,31 @@
+# index.html, version.json, service worker ve manifest asla önbelleğe alınmasın —
+# tüm cihazlar anında en güncel sürümü alsın.
+/index.html
+  Cache-Control: no-cache, no-store, must-revalidate
+  Pragma: no-cache
+  Expires: 0
+
+/version.json
+  Cache-Control: no-cache, no-store, must-revalidate
+  Pragma: no-cache
+  Expires: 0
+
+/sw.js
+  Cache-Control: no-cache, no-store, must-revalidate
+  Pragma: no-cache
+  Expires: 0
+
+/manifest.webmanifest
+  Cache-Control: no-cache, no-store, must-revalidate
+  Pragma: no-cache
+  Expires: 0
+
+# Hash'li dosyalar (içerik değişince adı da değişir) sonsuza dek önbellekte
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Tanıtım sayfaları güncellenince anında yansısın
+/*.dc.html
+  Cache-Control: no-cache, no-store, must-revalidate
+  Pragma: no-cache
+  Expires: 0

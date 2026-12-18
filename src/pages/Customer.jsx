@@ -105,7 +105,7 @@ export default function Customer() {
       if (!products.length) return
       setTranslating(true)
       try {
-        const resp = await fetch('/.netlify/functions/translate-menu', {
+        const resp = await fetch('/api/translate-menu', {
           method: 'POST', headers: { 'Content-Type': 'application/json', 'x-serviq-biz': bizId || '' },
           body: JSON.stringify({
             lang,

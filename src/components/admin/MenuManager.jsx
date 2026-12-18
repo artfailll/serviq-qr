@@ -125,7 +125,7 @@ export default function MenuManager() {
     setGenErr('')
     setGenerating(true)
     try {
-      const resp = await fetch('/.netlify/functions/generate-image', {
+      const resp = await fetch('/api/generate-image', {
         method: 'POST',
         headers: getAiAuthHeaders(bizId),
         body: JSON.stringify({ name: editing.name, desc: editing.desc, category: categories.find(c => c.id === editing.categoryId)?.name }),
@@ -148,7 +148,7 @@ export default function MenuManager() {
     setNutriErr('')
     setNutriLoading(true)
     try {
-      const resp = await fetch('/.netlify/functions/suggest-nutrition', {
+      const resp = await fetch('/api/suggest-nutrition', {
         method: 'POST',
         headers: getAiAuthHeaders(bizId),
         body: JSON.stringify({ name: editing.name, desc: editing.desc, category: categories.find(c => c.id === editing.categoryId)?.name }),
@@ -197,7 +197,7 @@ export default function MenuManager() {
         reader.readAsDataURL(file)
       })
 
-      const resp = await fetch('/.netlify/functions/scan-menu', {
+      const resp = await fetch('/api/scan-menu', {
         method: 'POST',
         headers: getAiAuthHeaders(bizId),
         body: JSON.stringify({ imageBase64: base64, mimeType: file.type }),

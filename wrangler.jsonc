@@ -1,0 +1,21 @@
+{
+  // Cloudflare Workers ayarı (Netlify'daki netlify.toml'un karşılığı).
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "serviq-qr",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+
+  // Vite derlemesi (npm run build) dist klasörüne çıkar; site oradan yayınlanır.
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    // Bulunamayan her yol uygulamaya (index.html) gider — React Router için.
+    "not_found_handling": "single-page-application",
+    // Resim, font ve derlenmiş dosyalar doğrudan (Worker'a uğramadan, ücretsiz ve sınırsız) sunulur.
+    "run_worker_first": ["/*", "!/assets/*", "!/img/*", "!/fonts/*", "!/*.png", "!/*.jpg"]
+  },
+
+  "observability": { "enabled": true }
+}

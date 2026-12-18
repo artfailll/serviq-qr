@@ -6,7 +6,7 @@ import { setAdminToken } from '../lib/apiAuth'
 
 // Oturum boyunca girişi hatırla (sekme kapanınca sıfırlanır)
 const SESSION_KEY = 'sofra_admin_auth'
-const VERIFY_URL = '/.netlify/functions/verify-admin'
+const VERIFY_URL = '/api/verify-admin'
 
 // Cross-device safe timeout signal for older iOS/Safari/Android POS devices
 function safeTimeoutSignal(ms) {
