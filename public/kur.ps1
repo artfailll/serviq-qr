@@ -19,9 +19,13 @@
   $Site    = 'https://serviq.com.tr'
   $Root    = Join-Path $env:USERPROFILE 'Serviq'
   $App     = Join-Path $Root 'serviq-qr'
+  $LogFile = Join-Path $Root 'kurulum-gunlugu.txt'
+  New-Item -ItemType Directory -Force -Path $Root | Out-Null
+
+  function Log($text) { try { Add-Content -Path $LogFile -Value ('[' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + '] ' + $text) -Encoding UTF8 } catch {} }
 
   function Say($text, $color = 'Gray') { Write-Host $text -ForegroundColor $color }
-  function Step($n, $text) { Write-Host ''; Write-Host "[$n/5] $text" -ForegroundColor Cyan }
+  function Step($n, $text) { Write-Host ''; Write-Host "[$n/5] $text" -ForegroundColor Cyan; Log "Adim $n - $text" }
   function Fail($text) { throw [System.Exception]::new($text) }
   function Ask($prompt, $default, $envName) {
     $preset = [Environment]::GetEnvironmentVariable($envName)
@@ -30,6 +34,14 @@
     $value = Read-Host "  $prompt$suffix"
     if ([string]::IsNullOrWhiteSpace($value)) { return $default }
     return $value.Trim()
+  }
+  function AskValid($prompt, $default, $envName, $pattern, $message) {
+    while ($true) {
+      $v = Ask $prompt $default $envName
+      if ($v -match $pattern) { return $v }
+      if ([Environment]::GetEnvironmentVariable($envName)) { Fail $message }
+      Say "  $message" 'Yellow'
+    }
   }
   function Slug($text) {
     # Turkce harfler (karakter koduyla; dosya kodlamasindan bagimsiz): c g i i o s u
@@ -116,17 +128,27 @@
       }
       Say '  Araclar hazir.' 'Green'
 
+      # Windows'un gercek Masaustu klasoru (OneDrive'a tasinmis olsa bile)
+      $desktop = [Environment]::GetFolderPath('Desktop')
+      if (-not $desktop -or -not (Test-Path $desktop)) { $desktop = Join-Path $env:USERPROFILE 'Desktop'; New-Item -ItemType Directory -Force -Path $desktop | Out-Null }
+
       # 4) Restoran bilgileri
       Step 4 'Restoran bilgileri'
-      $name = Ask 'Restoran adi' '' 'SERVIQ_BUSINESS_NAME'
-      if (-not $name) { Fail 'Restoran adi bos olamaz.' }
-      $idDefault = Slug $name
-      $id = Slug (Ask 'Isletme kodu (adreste gorunur)' $idDefault 'SERVIQ_BUSINESS_ID')
-      if (-not $id) { Fail 'Isletme kodu bos olamaz.' }
-      $tables = Ask 'Masa sayisi' '10' 'SERVIQ_TABLE_COUNT'
-      if ($tables -notmatch '^\d+$' -or [int]$tables -lt 1 -or [int]$tables -gt 500) { Fail 'Masa sayisi 1-500 arasinda olmali.' }
-      $color = Ask 'Marka rengi (HEX)' '#f97316' 'SERVIQ_BRAND_COLOR'
-      if ($color -notmatch '^#[0-9a-fA-F]{6}$') { Fail 'Renk #112233 biciminde olmali.' }
+      $name = AskValid 'Restoran adi' '' 'SERVIQ_BUSINESS_NAME' '\S' 'Restoran adi bos olamaz.'
+      $id = ''
+      while (-not $id) {
+        $id = Slug (Ask 'Isletme kodu (adreste gorunur)' (Slug $name) 'SERVIQ_BUSINESS_ID')
+        if (-not $id) { if ($env:SERVIQ_BUSINESS_ID) { Fail 'Isletme kodu gecersiz.' }; Say '  Isletme kodu bos olamaz.' 'Yellow'; continue }
+        # Kod baska bir isletmede kullaniliyorsa sonuna sayi eklenir; var olan isletmeye asla dokunulmaz.
+        $base = $id; $n = 2
+        if (Test-Path 'scripts\isletme-var-mi.cjs') {
+          while ((& node scripts\isletme-var-mi.cjs $id) -eq 'VAR') { $id = "$base-$n"; $n++ }
+        }
+        if ($id -ne $base) { Say "  '$base' kodu baska bir isletmede kullaniliyor; '$id' kullanilacak." 'Yellow' }
+      }
+      Log "Isletme kodu: $id"
+      $tables = AskValid 'Masa sayisi' '10' 'SERVIQ_TABLE_COUNT' '^([1-9]|[1-9]\d|[1-4]\d\d|500)$' 'Masa sayisi 1-500 arasinda bir sayi olmali.'
+      $color = AskValid 'Marka rengi (HEX, Enter = turuncu)' '#f97316' 'SERVIQ_BRAND_COLOR' '^#[0-9a-fA-F]{6}$' 'Renk #f97316 biciminde olmali.'
 
       $pin = $env:SERVIQ_ADMIN_PASSWORD
       if (-not $pin) {
@@ -143,14 +165,18 @@
 
       # 5) Kurulum
       Step 5 'Isletme olusturuluyor'
-      & node yeni-musteri.cjs $name $id $tables $color $pin
-      if ($LASTEXITCODE -ne 0) { Fail 'Isletme olusturulamadi. Yukaridaki mesaji kontrol edin.' }
+      $env:SERVIQ_DESKTOP = $desktop
+      # Node uyarilari (stderr) kurulumu yarida kesmesin; sonuc cikis koduna gore degerlendirilir.
+      $ErrorActionPreference = 'Continue'
+      $out = & node yeni-musteri.cjs $name $id $tables $color $pin 2>&1 | ForEach-Object { "$_" }
+      $code = $LASTEXITCODE
+      $ErrorActionPreference = 'Stop'
+      $out | ForEach-Object { Write-Host "  $_" }
+      $out | ForEach-Object { Log "  $_" }
+      if ($code -ne 0) { Fail 'Isletme olusturulamadi. Yukaridaki mesaji kontrol edin.' }
     } finally { Pop-Location }
 
     # Masaustu kisayollari
-    # Giris bilgileri dosyasiyla ayni Masaustu klasoru (provision.cjs ile ayni sira)
-    $desktop = @((Join-Path $env:USERPROFILE 'Desktop'), (Join-Path $env:USERPROFILE ('Masa' + [char]0xFC + 'st' + [char]0xFC)), (Join-Path $env:USERPROFILE 'OneDrive\Desktop'), (Join-Path $env:USERPROFILE ('OneDrive\Masa' + [char]0xFC + 'st' + [char]0xFC))) | Where-Object { Test-Path $_ } | Select-Object -First 1
-    if (-not $desktop) { $desktop = [Environment]::GetFolderPath('Desktop') }
     $safe = $name -replace '[/\\?%*:|"<>]', '_'
     $q = [Uri]::EscapeDataString($id)
     $kasaUrl = "$Site/kasa?isletme=$q"
@@ -180,7 +206,8 @@
     Write-Host "  Isletme kodu    : $id"
     Write-Host "  Yonetici sifresi: $pin" -ForegroundColor Yellow
     Write-Host ''
-    Write-Host '  Masaustune eklenenler:'
+    Log "Kurulum tamamlandi: $id"
+    Write-Host "  Masaustune eklenenler ($desktop):"
     Write-Host "   - $name - GIRIS BILGILERI.txt  (sifre ve tum adresler)"
     Write-Host "   - $name - Kasa  (kasa ekranini acar, fis onaysiz yazdirilir)"
     Write-Host "   - $name - Yonetim  (menu, fiyat, masa ayarlari)"
@@ -193,6 +220,8 @@
   } catch {
     Write-Host ''
     Write-Host ('  HATA: ' + $_.Exception.Message) -ForegroundColor Red
+    Log ('HATA: ' + $_.Exception.Message)
+    Write-Host "  Ayrintilar: $LogFile" -ForegroundColor DarkGray
     Write-Host '  Sorun devam ederse bu pencerenin ekran goruntusunu gonderin.' -ForegroundColor DarkGray
     $global:LASTEXITCODE = 1
   }

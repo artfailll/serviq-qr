@@ -7,6 +7,9 @@ const path = require('node:path')
 const ROOT = path.resolve(__dirname, '..')
 
 function findDesktopDir() {
+  // Kurulum betigi Windows'un gercek Masaustu yolunu verir (OneDrive yonlendirmesi dahil).
+  const given = process.env.SERVIQ_DESKTOP
+  if (given && fs.existsSync(given)) return given
   const home = process.env.USERPROFILE || process.env.HOME || ''
   if (!home) return null
   const candidates = [
